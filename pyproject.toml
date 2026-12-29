@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "warraq"
+version = "0.1.0"
+description = "Turn photos of Arabic exam pages into one clean, small, searchable PDF"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["arabic", "ocr", "pdf", "tesseract", "scan", "exams"]
+dependencies = [
+    "opencv-python-headless>=4.5",
+    "Pillow>=9.0",
+    "numpy>=1.21",
+    "pikepdf>=5.0",
+]
+
+[project.optional-dependencies]
+dev = ["pypdfium2>=4.0"]
+
+[project.scripts]
+warraq = "warraq.cli:main"
+
+[tool.setuptools]
+packages = ["warraq"]
