@@ -1,151 +1,178 @@
-# Warraq
-Turn photos of Arabic exam pages into one clean, small, searchable PDF
+<h1 align="center">
+	<a href="https://github.com/LesiaCode/Warraq">
+		<img src="media/warraq-header.png" width="440" alt="Warraq">
+	</a>
+</h1>
 
-![before and after](docs/before-after.jpg)
+<p align="center">
+	<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3DA639.svg" alt="MIT license"></a>
+	<img src="https://img.shields.io/badge/python-3.9%2B-3776AB.svg" alt="Python 3.9+">
+	<img src="https://img.shields.io/badge/runs%20offline-no%20upload-2F855A.svg" alt="Runs offline, no upload">
+</p>
 
-## ليه مش CamScanner
+<p align="center">Turn photos of Arabic exam pages into one clean, small, searchable PDF.</p>
 
-- **الصور مبتسيبش جهازك.** مفيش رفع لسيرفر، مفيش حساب تفتحه، مفيش واترمارك على الورق.
-- **مفيش حد بيقرا امتحاناتك**، لا إحنا ولا غيرنا. الأداة شغالة على جهازك، ولو النت فصل بتكمّل عادي.
-- **الكود كله مفتوح**، تقدر تقرا كل سطر قبل ما تحط فيه ورقة طالب.
+<p align="center"><sub>Runs on your machine. No upload, no account, no watermark, no OCR service reading your students' papers.</sub></p>
 
-## أمر واحد
+<hr>
+
+<p align="center">
+	<img src="docs/before-after.jpg" width="880" alt="A phone photo of an exam page, and the cleaned page the tool produced">
+</p>
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Install](#install)
+- [Results](#results)
+- [Flags](#flags)
+- [Search](#search)
+- [FAQ](#faq)
+- [Limits](#limits)
+- [Demo pages](#demo-pages)
+- [Contributing](#contributing)
+- [License](#license)
+- [العربية](#العربية)
+
+## What it does
+
+Point it at a folder of phone photos of Arabic exam pages and get one PDF back: each page cut out of the photo, straightened, evenly lit, downsampled, and carrying a text layer you can actually search and copy.
 
 ```bash
 pip install .
 warraq exam-photos/ -o exam.pdf
 ```
 
-![terminal](docs/terminal.jpg)
+One command. No setup, no API key, no network at run time.
 
-بتاخد فولدر صور وتطلّع PDF واحد. مفيش إعداد، مفيش مفتاح مدفوع، مفيش إنترنت وقت التشغيل.
+<p align="center">
+	<img src="docs/terminal.jpg" width="820" alt="A real run over 24 pages">
+</p>
 
-## إيه اللي بيحصل جوه
+Per page, in order:
 
-1. **قص الورقة** من الصورة (الترابيزة حوالين الورقة بتتشال).
-2. **تصحيح الميل** بمصفوفة دوران، وضبط دقيق بخطوط النص.
-3. **توحيد الإضاءة** (الظل والبقع بتتقسم على خلفية الورقة).
-4. **تصغير لـ200 نقطة/بوصة** وتنضيف، وبعدين JPEG بجودة ٧٢.
-5. **OCR** بـTesseract (`ara+eng`) بيطلّع مكان كل كلمة.
-6. **كتابة طبقة النص** بترتيب منطقي من اليمين للشمال، مخفية ورا الصورة.
+1. Cut the sheet out of the photo, deskew it with a perspective warp.
+2. Fine-correct the angle from the text line profiles.
+3. Divide out the paper background, which removes shadows and hotspots.
+4. Downsample to 200 dpi and encode as JPEG.
+5. OCR with Tesseract (`ara+eng`) to get a box for every word.
+6. Write our own invisible text layer, right-to-left, in logical order.
 
-## الحاجة اللي بتفرق: البحث
+**Windows.** `pip install .` alone is not enough, you need Tesseract:
 
-> **Tesseract بيكتب العربي مقلوب.** مخرج Tesseract نفسه بيخزّن الكلمات بترتيب بصري معكوس، فكل PDF عربي "قابل للبحث" بيتعمل بالطريقة المعتادة بيطلع غير قابل للبحث فعليًا: الكلمات موجودة لكن مقلوبة، والبحث ما بيلاقيش حاجة.
+1. Install from [UB Mannheim](https://github.com/UB-Mannheim/tesseract/wiki) and tick **Arabic** in the language step.
+2. Add the install folder (`C:\Program Files\Tesseract-OCR` by default) to `PATH`.
+3. `pip install .`, then `warraq get-ara`.
+4. Check it: `warraq doctor`.
+
+Two errors people hit:
+
+| Error | Fix |
+| --- | --- |
+| `tesseract not found` | Install it, or point at it: `set WARRAQ_TESSERACT=C:\Program Files\Tesseract-OCR\tesseract.exe` |
+| `missing language data for: ara` | `warraq get-ara` (downloads to `~/.local/share/warraq/tessdata`, no sudo). On Linux: `sudo apt install tesseract-ocr-ara` |
+
+## Results
+
+Measured on this machine, 4 pages processed in parallel:
+
+| | 24 pages | 4 pages (demo) |
+| --- | --- | --- |
+| Input | 52.8 MB | 8.8 MB |
+| Output | 3.2 MB | 538 KB |
+| Smaller by | 16.7x | 16.7x |
+| Time | 97 s | 15 s |
+| Per page | ~136 KB | ~134 KB |
+
+A single exam page lands at roughly 110-160 KB depending on how much text it carries. Skew corrected on the demo pages: -2.6°, +1.8°, +2.8°, -2.0°.
+
+## Flags
+
+| Flag | What it does | Default |
+| --- | --- | --- |
+| `-o, --output` | Output PDF path | `exam.pdf` |
+| `--dpi` | Resolution kept in the PDF | `200` |
+| `--quality` | JPEG quality of the page image | `72` |
+| `--lang` | Tesseract languages | `ara+eng` |
+| `--psm` | Tesseract page segmentation mode | `3` |
+| `--min-conf` | Drop OCR words below this confidence (0-100) | `0` |
+| `--page-size` | `auto` follows the photo, `a4` pads each page to A4 | `auto` |
+| `--paper-width` | Paper width in mm, used to work out the page dpi | `210` |
+| `--no-deskew` | Skip rotation correction | off |
+| `--no-crop` | Skip cutting the sheet out of the photo | off |
+| `--ltr` | Write the text layer left to right | off (right to left) |
+| `--jobs` | Pages processed in parallel | `4` |
+| `--keep-temp DIR` | Keep the intermediate images and per-page files | off |
+| `--no-download` | Never download language data | off |
+
+Also: `warraq doctor` checks the install, `warraq get-ara` fetches the Arabic language data.
+
+## Search
+
+> **Tesseract writes Arabic backwards.** Its own PDF output stores each word in visual order, which is why so many "searchable" Arabic PDFs cannot be searched: the words are there, reversed, and a search for them finds nothing.
 >
-> ورق بيكتب طبقة النص بنفسه: خط Helvetica قياسي مع `/ToUnicode` مخصص، والنص بيتحط من اليمين للشمال بترتيب منطقي، ومخفي (render mode 3). النتيجة إن البحث والنسخ بيشتغلوا صح، ومن غير أي ملف خط مضمّن، فحجم النص شبه صفر.
+> Warraq keeps Tesseract's word boxes and writes the text layer itself, right to left in logical order, with a standard Helvetica font carrying a custom `/ToUnicode` map. The text is invisible (render mode 3), so nothing changes on the page, and no font file has to be embedded.
 
-جرّب بنفسك على [docs/example-warraq.pdf](docs/example-warraq.pdf)، بمحرك pdfium (نفس محرك كروم):
+Verified on [docs/example-warraq.pdf](docs/example-warraq.pdf) with pdfium, the engine inside Chrome:
 
-| الكلمة | النتيجة |
-|---|---|
-| المستشفى | صفحة ٢ |
-| الإسكندرية | صفحة ٢ |
-| الاستعمار | صفحة ٣ |
-| المكتبة | صفحة ١ |
-| «امتحان مادة اللغة العربية» | صفحتين |
+| Search | Result |
+| --- | --- |
+| المستشفى | page 2 |
+| الإسكندرية | page 2 |
+| الاستعمار | page 3 |
+| المكتبة | page 1 |
+| امتحان مادة اللغة العربية (whole phrase) | pages 1 and 2 |
 
-## الأرقام
+## FAQ
 
-**دفعة ٢٤ صفحة** (صور موبايل ٢.٢ ميجا للصفحة، معالجة ٤ صفحات على التوازي):
+**Does it work on Windows?** Yes. Install Tesseract from UB Mannheim with Arabic ticked, put it on `PATH`, run `warraq get-ara`. Details under [Install](#install).
 
-| | |
-|---|---|
-| الداخل | ٥٢.٨ ميجا |
-| الخارج | ٣.٢ ميجا (١٦.٧× أصغر) |
-| الوقت | ٩٧ ثانية (≈٤ ثواني للصفحة) |
-| كلمات اتقرأت | ٣٧١٢ |
+**Does it read handwriting?** No. Tesseract does not, and anything claiming otherwise is selling you something else. Printed Arabic only.
 
-**الملف التجريبي** ([docs/example-warraq.pdf](docs/example-warraq.pdf)): ٤ صفحات، ٨.٨ ميجا دخلت و٥٣٨ كيلو خرجت، في ١٥ ثانية، حوالي ١٣٤ كيلو للصفحة.
+**What happens with a 300-page file?** Pages are processed four at a time and memory stays flat, roughly one page per worker. At about 4 seconds a page that is around 20 minutes for 300 pages and roughly 40 MB of output. Use `--jobs` to trade memory for speed.
 
-يعني صفحة امتحان واحدة بتخرج في حدود ١١٠–١٦٠ كيلو حسب كمية النص.
+**Does it upload anything?** No. There is no server, no account and no telemetry. Tesseract runs locally, and the only network call in the whole tool is the optional `warraq get-ara` that downloads language data.
 
-## ويندوز
+**Search missed a word I can see on the page.** That is the OCR, not the PDF. Try `--psm 4` for single-column pages, or raise `--dpi`. See [Limits](#limits).
 
-`pip install .` لوحده مش كفاية، محتاج Tesseract:
+**Can I use it for English pages?** Yes, `--lang eng`.
 
-1. نزّل الـinstaller من [UB Mannheim](https://github.com/UB-Mannheim/tesseract/wiki)، وعلّم على **Arabic** في خطوة اختيار اللغات.
-2. ضيف مجلد التسطيب (الافتراضي `C:\Program Files\Tesseract-OCR`) على `PATH`.
-3. `pip install .` وبعدها `warraq get-ara`.
-4. اتأكد: `warraq doctor`.
+## Limits
 
-## لو حصلت مشكلة
+- **The OCR is useful, not perfect.** On the demo pages about **85-88% of words** come through and the character error rate is **12-14%**. Search will find most words, not all of them, and anything you copy needs proof-reading. That is Tesseract's ceiling on printed Arabic, not a setting we left off.
+- **No handwriting**, as above.
+- **Single-column pages**: exams, handouts, summaries. Multi-column tables will scramble.
+- **No paid services and no API keys.** Better accuracy later would mean a different model, not a different flag.
 
-**`tesseract not found`**، مش على الـPATH. سطّبه من فوق، أو قول للأداة مكانه:
+## Demo pages
 
-```bash
-set WARRAQ_TESSERACT=C:\Program Files\Tesseract-OCR\tesseract.exe   # ويندوز
-export WARRAQ_TESSERACT=/opt/homebrew/bin/tesseract                  # ماك
-```
+The images in `demo/` are **generated, not anyone's real exam**, on purpose: no student's paper belongs in a public repo.
 
-**`missing language data for: ara`**، بيانات العربي مش موجودة. أمر واحد بيحلّها من غير sudo:
+- `tools/make_demo_pages.py` renders four pages of Arabic exam text with Noto Naskh Arabic, then adds skew, perspective, shadow, uneven light, sensor noise and JPEG artifacts, the same damage a phone photo does.
+- `tools/eval_ocr.py` produces the accuracy numbers above by comparing the OCR output against the text the pages were rendered from.
 
-```bash
-warraq get-ara
-```
+## Contributing
 
-بينزّلها في `~/.local/share/warraq/tessdata`. على لينكس تقدر كمان `sudo apt install tesseract-ocr-ara`.
+Issues are open at [github.com/LesiaCode/Warraq/issues](https://github.com/LesiaCode/Warraq/issues). If a page came out wrong, open an issue, attach the image with names removed, and say what went wrong.
 
-**البحث مش لاقي كلمة معينة**، ده حد OCR مش خطأ في الملف. جرّب `--psm 4` لو الصفحة عمود واحد، وشوف «الحدود» تحت.
+## License
 
-## الخيارات
+MIT, see [LICENSE](LICENSE).
 
-```bash
-warraq imgs/ -o out.pdf --dpi 150     # ملف أصغر، جودة أقل
-warraq imgs/ -o out.pdf --quality 60  # ضغط JPEG أقوى
-warraq imgs/ -o out.pdf --page-size a4
-warraq imgs/ -o out.pdf --no-deskew
-warraq imgs/ -o out.pdf --psm 4
-warraq imgs/ -o out.pdf --keep-temp work/   # يسيب الصور الوسيطة للمراجعة
-warraq doctor                          # فحص التسطيب
-warraq get-ara                         # تنزيل بيانات اللغة
-```
+<hr>
 
-## الحدود، بصراحة
+## العربية
 
-- **مش مثالي في قراءة النص.** على صفحات الاختبار المرفقة، حوالي **٨٥–٨٨٪ من الكلمات** بتطلع صح، ونسبة خطأ الحروف **١٢–١٤٪**. يعني البحث بيلاقي أغلب الكلمات مش كلها، والنص المنسوخ محتاج مراجعة قبل ما تعتمد عليه. ده سقف Tesseract في العربي المطبوع، مش سقف الأداة.
-- **الخط اليدوي مش مدعوم.** Tesseract مش بيقراه، وأي حد يقولك غير كده بيبيعلك حاجة تانية.
-- **صفحات عمود واحد** (امتحانات، ملازم، ملخصات). الجداول متعددة الأعمدة هتتلخبط.
-- مفيش أي خدمة مدفوعة ولا مفتاح API، ولو عايز دقة أعلى بعدين ده موديل تاني مش إعداد تاني.
-
-## صفحات الاختبار في الريبو
-
-الصور في `demo/` **مولّدة، مش امتحانات حد حقيقية**، عن قصد: مفيش ورقة طالب حقيقية تتشحن في ريبو عام.
-
-- `tools/make_demo_pages.py` بيرسم ٤ صفحات نص عربي بخط Noto Naskh Arabic، وبعدين بيزوّد عليها ميل ودوران وظل وإضاءة وحشة وضوضاء كاميرا وضغط JPEG، يعني نفس اللي بيحصل لما حد يصوّر ورقة بالموبايل.
-- `tools/eval_ocr.py` بيحسب أرقام الدقة فوق بمقارنة ناتج الـOCR بالنص الأصلي اللي الصفحات اترسمت منه.
-
-## المتطلبات
-
-Python ٣.٩+ · Tesseract ٤ أو ٥ · بيانات اللغة العربية · opencv-python-headless, Pillow, numpy, pikepdf.
-
-## المساهمة
-
-الـissues مفتوحة: [github.com/LesiaCode/Warraq/issues](https://github.com/LesiaCode/Warraq/issues). لو عندك صفحة امتحان فشلت معاها الأداة، ارفعها في issue (اشطب الأسماء الأول) وقول إيه اللي طلع غلط.
-
-## الترخيص
-
-MIT، شوف [LICENSE](LICENSE).
-
----
-
-## English
-
-Warraq takes a folder of phone photos of Arabic exam pages and gives you one PDF that is straight, evenly lit, small, and actually searchable in Arabic.
+**ورّاق** بياخد صور موبايل لصفحات امتحان ويطلّع منها PDF واحد: الصفحة مقصوصة من الصورة، الميل متعدّل، الإضاءة متساوية، الحجم صغير، والنص العربي جواه **قابل للبحث** فعلاً.
 
 ```bash
 pip install .
-warraq exam-photos/ -o exam.pdf
+warraq صور-الامتحان/ -o امتحان.pdf
 ```
 
-No setup, no paid keys, no network at run time, and nothing leaves your machine: no upload, no account, no watermark.
+- **مفيش رفع ولا حساب ولا واترمارك.** الصور بتفضل على جهازك، والكود مفتوح تقرا كل سطر فيه.
+- **الأرقام:** ٢٤ صفحة دخلت ٥٢.٨ ميجا وخرجت ٣.٢ ميجا في ٩٧ ثانية. صفحة واحدة بتخرج في حدود ١١٠–١٦٠ كيلو.
+- **البحث:** بيشتغل بمحرك كروم نفسه، كلمات وجُمل كاملة. السبب إن Tesseract بيكتب العربي مقلوب، فورّاق بيكتب طبقة النص بنفسه بالترتيب المنطقي.
+- **الحدود بصراحة:** ٨٥–٨٨٪ من الكلمات بتطلع صح، والخط اليدوي مش مدعوم. الأداة للبحث العملي مش للنسخ الدقيق.
 
-Each page is cut out of the photo, deskewed, lit evenly, downsampled to 200 dpi and JPEG-compressed, then OCR'd with Tesseract (`ara+eng`). The text layer is written by Warraq itself, in logical right-to-left order, using a standard Helvetica font with a custom `/ToUnicode` map. That is the part that matters: Tesseract's own PDF output stores Arabic in visual order, so those files look searchable but are not. Warraq's output searches and copies correctly, with no embedded font file.
-
-Measured on 24 generated phone-style pages: 52.8 MB in, 3.2 MB out (16.7x smaller), 97 seconds (about 4 s per page with 4 pages in parallel). On the 4-page demo in [docs/example-warraq.pdf](docs/example-warraq.pdf): 8.8 MB to 538 KB in 15 seconds. Arabic search verified with pdfium (Chrome's engine), single words and full phrases.
-
-Accuracy is useful, not perfect: about 85-88% of words recovered, 12-14% character error rate on the demo pages. Printed Arabic only, single-column pages, no handwriting. Expect to proof-read what you copy out.
-
-Windows: install Tesseract from [UB Mannheim](https://github.com/UB-Mannheim/tesseract/wiki) with Arabic selected, put it on `PATH`, then `warraq get-ara` and `warraq doctor`.
-
-The demo pages are generated, not anyone's real exam. Requires Python 3.9+, Tesseract 4 or 5, and Arabic language data. MIT licensed.
+التفاصيل الكاملة بالإنجليزي فوق. أي مشكلة تفتح issue على [GitHub](https://github.com/LesiaCode/Warraq/issues).
